@@ -1,14 +1,17 @@
 import os
+import random
 import string
 
-import pytest, requests, faker
+import faker
+import pytest
+import requests
 from dotenv import load_dotenv
-import random
 
 load_dotenv()
 BASE_URL = "http://localhost:8000"
 AUTH_LOGIN = "/auth/login/"
 AIRPORT = "/airports/"
+USERS = "/users/"
 fake = faker.Faker()
 
 
@@ -41,6 +44,29 @@ def airport(auth_headers):
     airport_response = response.json()
     yield airport_response
     requests.delete(f"{BASE_URL}{AIRPORT}/{airport_response['iata_code']}", headers=auth_headers, timeout=5)
+
+
+@pytest.fixture
+def user(auth_headers, role: str = "passenger"):
+    user_data = {
+        "email": fake.email(),
+        "password": fake.password(length=12),
+        "full_name": fake.name(),
+        "role": role
+    }
+    response = requests.post(
+        f"{BASE_URL}{USERS}",
+        json=user_data,
+        headers=auth_headers,
+        timeout=5
+    )
+    response.raise_for_status()
+    user_created = response.json()
+    yield user_created
+    requests.delete(f"{BASE_URL}{USERS}/{user_created['id']}", headers=auth_headers, timeout=5)
+
+def test_admin_token(admin_token):
+    return admin_token
 
 
 def test_airport(airport):
